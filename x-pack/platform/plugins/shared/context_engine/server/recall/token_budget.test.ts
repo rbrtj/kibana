@@ -68,14 +68,53 @@ describe('packResultsToTokenBudget', () => {
     });
   });
 
-  it('stops at the first result that exceeds the budget without skipping ahead to smaller results', () => {
+  it('skips results that exceed the remaining budget and packs smaller results after them in json mode', () => {
     const first = aiIndexResultWithExactTokens('ki-1', 40);
-    const secondTooLarge = aiIndexResultWithExactTokens('ki-2', 70);
+    const secondTooLarge = aiIndexResultWithExactTokens('ki-2', 90);
     const thirdSmall = aiIndexResultWithExactTokens('ki-3', 20);
+    const fourthTooLarge = aiIndexResultWithExactTokens('ki-4', 70);
+    const fifthFits = aiIndexResultWithExactTokens('ki-5', 50);
+    const sixthDoesNotFit = aiIndexResultWithExactTokens('ki-6', 15);
 
-    expect(packResultsToTokenBudget([first, secondTooLarge, thirdSmall], 100)).toEqual({
-      results: [first],
-      estimatedTokens: 40,
+    expect(
+      packResultsToTokenBudget(
+        [first, secondTooLarge, thirdSmall, fourthTooLarge, fifthFits, sixthDoesNotFit],
+        120,
+        'json'
+      )
+    ).toEqual({
+      results: [first, thirdSmall, fifthFits],
+      estimatedTokens: 110,
+    });
+  });
+
+  it('skips results that exceed the remaining budget and packs smaller results after them in yaml mode', () => {
+    const first = aiIndexResultWithExactTokens('ki-1', 40);
+    const secondTooLarge = aiIndexResultWithExactTokens('ki-2', 200);
+    const thirdSmall = aiIndexResultWithExactTokens('ki-3', 20);
+    const fourthTooLarge = aiIndexResultWithExactTokens('ki-4', 80);
+    const fifthFits = aiIndexResultWithExactTokens('ki-5', 25);
+
+    const expectedKept = [first, thirdSmall, fifthFits];
+    const expectedTokens = estimateTextTokens(formatRecallResultsAsYaml(expectedKept));
+    const budget = expectedTokens + 5;
+
+    expect(estimateTextTokens(formatRecallResultsAsYaml([first, secondTooLarge]))).toBeGreaterThan(
+      budget
+    );
+    expect(
+      estimateTextTokens(formatRecallResultsAsYaml([first, thirdSmall, fourthTooLarge]))
+    ).toBeGreaterThan(budget);
+
+    expect(
+      packResultsToTokenBudget(
+        [first, secondTooLarge, thirdSmall, fourthTooLarge, fifthFits],
+        budget,
+        'yaml'
+      )
+    ).toEqual({
+      results: expectedKept,
+      estimatedTokens: expectedTokens,
     });
   });
 
