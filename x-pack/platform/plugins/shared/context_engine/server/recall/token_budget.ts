@@ -27,10 +27,13 @@ export const packResultsToTokenBudget = (
       for (const result of results) {
         const resultTokens = estimateTextTokens(JSON.stringify(result));
         if (packed.length > 0 && tokens + resultTokens > tokenBudget) {
-          break;
+          continue;
         }
         packed.push(result);
         tokens += resultTokens;
+        if (tokens >= tokenBudget) {
+          break;
+        }
       }
       return { results: packed, estimatedTokens: tokens };
     }
@@ -40,10 +43,13 @@ export const packResultsToTokenBudget = (
         const itemYaml = formatRecallResultsAsYaml([result]).slice(YAML_RESULTS_HEADER.length);
         const resultTokens = estimateUnroundedTextTokens(itemYaml);
         if (packed.length > 0 && Math.ceil(tokens + resultTokens) > tokenBudget) {
-          break;
+          continue;
         }
         packed.push(result);
         tokens += resultTokens;
+        if (tokens >= tokenBudget) {
+          break;
+        }
       }
       return { results: packed, estimatedTokens: packed.length === 0 ? 0 : Math.ceil(tokens) };
     }
