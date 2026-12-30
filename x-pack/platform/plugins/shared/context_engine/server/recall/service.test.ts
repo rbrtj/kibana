@@ -601,6 +601,28 @@ describe('createRecallService', () => {
 
       expect(results.map(({ id }) => id)).toEqual(['ki-1']);
     });
+
+    it('skips oversized results after the first and keeps smaller lower-ranked results that fit', async () => {
+      search.mockResolvedValue([
+        sizedAiIndexResult('ki-1', 300),
+        sizedAiIndexResult('ki-2', 1200),
+        sizedAiIndexResult('ki-3', 400),
+      ]);
+
+      const {
+        response: { results },
+        stats,
+      } = await recall({ token_budget: MIN_RECALL_TOKEN_BUDGET });
+
+      expect(results.map(({ id }) => id)).toEqual(['ki-1', 'ki-3']);
+      expect(stats.tokensReturned).toBe(700);
+      expect(stats.resultsReturned).toEqual({
+        total: 2,
+        sessionEvents: 0,
+        sessionMemory: 0,
+        aiIndex: 2,
+      });
+    });
   });
 
   describe('response format', () => {
